@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Instabang • Chatta med singlar i din närhet</title>
+<meta name="robots" content="noindex,nofollow" />
+<link rel="preconnect" href="https://t.mbsrv2.com" crossorigin>
+<style>
+  :root{--accent:#ff006e;}
+  body{margin:0;background:#f7f7f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#111}
+  .wrap{max-width:460px;margin:24px auto;padding:16px}
+  .header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#ffd1e8,#ffe4f1)}
+  .brand{font-weight:700}
+  .sub{color:#666;font-size:13px;margin-top:2px}
+  .card{background:#fff;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.08);padding:14px}
+  .chat{display:flex;flex-direction:column;gap:10px;min-height:190px}
+  .msg{max-width:84%;padding:10px 12px;border-radius:12px;font-size:15px;line-height:1.25;opacity:0;transform:translateY(6px);transition:.4s}
+  .msg.ai{background:#e1ffc7;border-bottom-left-radius:4px}
+  .typing{display:flex;align-items:center;gap:6px;color:#888;font-style:italic;font-size:14px;opacity:0;transition:.3s}
+  .dot{width:6px;height:6px;border-radius:50%;background:#bbb;animation:b 1.2s infinite}
+  .dot:nth-child(2){animation-delay:.15s}
+  .dot:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,80%,100%{opacity:.2;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+  .cta{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .btn{display:inline-block;text-align:center;background:var(--accent);color:#fff;text-decoration:none;border:none;border-radius:10px;font-size:18px;padding:12px 16px;cursor:pointer;opacity:.65;pointer-events:none;transition:.2s}
+  .btn.enabled{opacity:1;pointer-events:auto}
+  .btn.blink{animation:blink 1s infinite}
+  @keyframes blink{0%,50%,100%{background:var(--accent)}25%,75%{background:#ff336e}}
+  .agree{display:flex;align-items:center;gap:8px;font-size:13px;color:#555}
+  .fine{font-size:11px;color:#888;text-align:center;margin-top:8px}
+  .timer{font-size:14px;color:#d00;text-align:center;font-weight:600}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9999}
+  .modal .box{background:#fff;max-width:420px;width:100%;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px}
+  .modal h3{margin:0 0 6px 0}
+  .modal p{margin:0 0 12px 0;color:#444}
+  .modal .row{display:flex;gap:10px}
+  .modal .row .btn{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="avatar" aria-hidden="true"></div>
+    <div>
+      <div class="brand">Instabang – Maya</div>
+      <div class="sub">Online nu • nära dig<span id="geo"></span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="chat" id="chat">
+      <div class="msg ai" id="m1">Hej 😘 Jag heter Maya. Ska vi chatta?</div>
+      <div class="msg ai" id="m2">Jag är online precis nu och svarar snabbt…</div>
+      <div class="msg ai" id="m3">Vill du se mina bilder och skriva privat? 💬</div>
+      <div class="typing" id="typing" aria-live="polite" role="status">
+        <span>Skriver</span><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+
+    <div class="cta">
+      <label class="agree">
+        <input type="checkbox" id="ageOk" /> Jag intygar att jag är 18+ och godkänner att gå vidare.
+      </label>
+      <a id="goBtn" class="btn" rel="nofollow noopener">Öppna Instabang chat</a>
+      <div id="timer" class="timer" style="display:none;">Erbjudandet stänger om: <span id="countdown">15</span> sekunder</div>
+      <div class="fine">*Du skickas vidare till Instabang. Resultat och tillgänglighet kan variera per område.</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="exitModal" role="dialog" aria-modal="true" aria-labelledby="exitTitle">
+  <div class="box">
+    <h3 id="exitTitle">Vänta! Maya är online just nu</h3>
+    <p>Hon håller platsen i <b><span id="exitCountdown">7</span> sek</b>. Vill du hoppa in i chatten?</p>
+    <div class="row">
+      <button id="stayBtn" class="btn" style="background:#666">Stanna</button>
+      <a id="exitGoBtn" class="btn" style="background:var(--accent);text-decoration:none;">Hoppa in i chatten</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const CONFIG = {
+  OFFER_BASE: "https://t.mbsrv2.com/359966/5380?bo=2753,2754,2755,2756&popUnder=true&aff_sub5=SF_006OG000004lmDN",
+  MAIN_TIMER_SECONDS: 15,
+  EXIT_TIMER_SECONDS: 7,
+  AUTO_REDIRECT_ON_MAIN_END: true,
+  REQUIRE_AGE_FOR_REDIRECT: true,
+  ENABLE_EXIT_INTENT: true,
+  ENABLE_BACK_BUTTON_REDIRECT: true,
+  MOBILE_VIBRATE_ON_ACTIVATE: true
+};
+
+const urlParams = new URLSearchParams(location.search);
+
+function buildOfferUrl(){
+  const offer = new URL(CONFIG.OFFER_BASE);
+  for (const [k,v] of urlParams.entries()){
+    if(!offer.searchParams.has(k)) offer.searchParams.set(k, v);
+  }
+  return offer.toString();
+}
+
+const goBtn = document.getElementById("goBtn");
+const exitGoBtn = document.getElementById("exitGoBtn");
+const ageOk = document.getElementById("ageOk");
+const typing = document.getElementById("typing");
+const timerEl = document.getElementById("timer");
+const countdownEl = document.getElementById("countdown");
+const exitModal = document.getElementById("exitModal");
+const exitCountdownEl = document.getElementById("exitCountdown");
+
+const OFFER_URL = buildOfferUrl();
+goBtn.href = OFFER_URL;
+exitGoBtn.href = OFFER_URL;
+
+const ids = ["m1","m2","m3"];
+const show = (el, d=0)=>setTimeout(()=>{el.style.opacity=1;el.style.transform="translateY(0)";}, d);
+let t = 400;
+ids.forEach((id)=>{ const el = document.getElementById(id); show(el, t); t += 1100; });
+setTimeout(()=>{ typing.style.opacity = 1; }, t-600);
+setTimeout(()=>{ typing.style.opacity = 0; startMainTimer(); }, t+1200);
+
+ageOk.addEventListener("change", ()=>{
+  if(ageOk.checked){ goBtn.classList.add("enabled"); } else { goBtn.classList.remove("enabled"); }
+});
+
+function startMainTimer(){
+  timerEl.style.display = "block";
+  let left = CONFIG.MAIN_TIMER_SECONDS;
+  countdownEl.textContent = left;
+  const intv = setInterval(()=>{
+    left--; countdownEl.textContent = left;
+    if(left <= 0){
+      clearInterval(intv);
+      goBtn.classList.add("blink","enabled");
+      if(CONFIG.MOBILE_VIBRATE_ON_ACTIVATE && navigator.vibrate){ navigator.vibrate([40,60,40]); }
+      if(CONFIG.AUTO_REDIRECT_ON_MAIN_END){
+        if(!CONFIG.REQUIRE_AGE_FOR_REDIRECT || ageOk.checked){
+          location.href = goBtn.href;
+        }
+      }
+    }
+  },1000);
+}
+
+let exitShown = false;
+function showExit(){
+  if(exitShown || !CONFIG.ENABLE_EXIT_INTENT) return;
+  exitShown = true;
+  exitModal.style.display = "flex";
+  let left = CONFIG.EXIT_TIMER_SECONDS;
+  exitCountdownEl.textContent = left;
+  const eIntv = setInterval(()=>{
+    left--; exitCountdownEl.textContent = left;
+    if(left <= 0){
+      clearInterval(eIntv);
+      location.href = OFFER_URL;
+    }
+    document.getElementById("exitGoBtn").onclick = ()=>{ clearInterval(eIntv); };
+    document.getElementById("stayBtn").onclick = ()=>{ clearInterval(eIntv); exitModal.style.display="none"; };
+  },1000);
+}
+
+document.addEventListener("mouseleave", (e)=>{ if(e.clientY <= 0) showExit(); });
+
+if(CONFIG.ENABLE_BACK_BUTTON_REDIRECT){
+  history.pushState({p:1}, "", location.href);
+  window.addEventListener("popstate", function(){ location.href = OFFER_URL; });
+}
+
+(async function geo(){
+  try{
+    const ctrl = new AbortController();
+    const to = setTimeout(()=>ctrl.abort(), 2000);
+    const res = await fetch("https://ipapi.co/json/", {signal: ctrl.signal});
+    clearTimeout(to);
+    if(res.ok){
+      const j = await res.json();
+      const city = j.city || "";
+      const country = j.country_name || "";
+      const geoEl = document.getElementById("geo");
+      if(city || country){
+        geoEl.textContent = city ? ` i ${city}` : (country ? ` i ${country}` : "");
+      }
+    }
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
